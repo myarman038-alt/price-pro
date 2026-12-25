@@ -8,19 +8,15 @@
 body{font-family:sans-serif;background:#0f172a;color:white;text-align:center;margin:0;padding:20px}
 h1{font-size:42px;margin:10px 0 0}
 p{color:#cbd5e1;line-height:1.6}
-.btn{background:#22c55e;color:white;border:none;padding:18px;font-size:22px;border-radius:16px;width:100%;margin-top:16px;box-sizing:border-box;display:block}
+.btn{background:#22c55e;color:white;border:none;padding:20px;font-size:24px;border-radius:16px;width:100%;margin-top:20px;box-sizing:border-box;display:block}
 img{width:100%;border-radius:16px;margin-top:20px;display:none}
-.card{background:#1e293b;padding:18px;border-radius:16px;margin-top:16px;text-align:left;display:none;white-space:pre-wrap;line-height:1.7}
-input{width:100%;padding:14px;border-radius:10px;border:none;font-size:16px;box-sizing:border-box;margin-top:10px}
+.card{background:#1e293b;padding:18px;border-radius:16px;margin-top:16px;text-align:left;display:none;white-space:pre-wrap;line-height:1.8;font-size:18px}
 </style>
 </head>
 <body>
 <h1>💰 Price Pro</h1>
 <p>ছবি তোলো, আসল দাম জানো</p>
 <p id="country"></p>
-
-<input id="key" placeholder="এখানে তোমার ফ্রি AI চাবিটা বসাও">
-<button class="btn" onclick="saveKey()">চাবি সেভ করো</button>
 
 <label class="btn">📸 ছবি তোলো
 <input type="file" accept="image/*" capture="environment" id="photo" hidden>
@@ -31,56 +27,40 @@ input{width:100%;padding:14px;border-radius:10px;border:none;font-size:16px;box-
 
 <script>
 let tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-let lang = navigator.language;
 document.getElementById('country').innerText = '📍 ' + tz;
-document.getElementById('key').value = localStorage.getItem('geminiKey') || '';
 
-function saveKey(){
-  localStorage.setItem('geminiKey', document.getElementById('key').value.trim());
-  alert('সেভ হইছে! এখন ছবি তোলো');
-}
-
-document.getElementById('photo').onchange = async function(e){
+document.getElementById('photo').onchange = function(e){
   let file = e.target.files[0];
   if(!file) return;
-  let key = localStorage.getItem('geminiKey');
-  if(!key){ alert('আগে AI চাবিটা বসাও'); return; }
+  let reader = new FileReader();
+  reader.onload = async function(){
+    let dataUrl = reader.result;
+    let img = document.getElementById('preview');
+    img.src = dataUrl;
+    img.style.display = 'block';
+    let box = document.getElementById('result');
+    box.style.display = 'block';
+    box.innerText = '🔍 AI দেখতেছে... ১০-২০ সেকেন্ড অপেক্ষা করো';
 
-  let img = document.getElementById('preview');
-  img.src = URL.createObjectURL(file);
-  img.style.display = 'block';
-
-  let box = document.getElementById('result');
-  box.style.display = 'block';
-  box.innerText = '🔍 AI দেখতেছে... একটু অপেক্ষা করো';
-
-  let base64 = await new Promise(r=>{
-    let reader = new FileReader();
-    reader.onload = ()=>r(reader.result.split(',')[1]);
-    reader.readAsDataURL(file);
-  });
-
-  let prompt = `তুমি Price Pro অ্যাপ। ছবির জিনিসটা চিনো। ব্যবহারকারীর timezone: ${tz}, language: ${lang}. ওই দেশের মুদ্রায় আসল বাজার দাম বলো। বাংলায় এইভাবে সাজিয়ে দাও:
-জিনিসের নাম:
-আসল দাম:
-কত পর্যন্ত দেওয়া ঠিক হবে:
-বেশি চাইলে কী বলবা:
-অন্য ৩ দেশে দাম:`;
-
-  try{
-    let res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + key, {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({contents:[{parts:[
-        {text:prompt},
-        {inline_data:{mime_type:file.type, data:base64}}
-      ]}]})
-    });
-    let data = await res.json();
-    box.innerText = data.candidates[0].content.parts[0].text;
-  }catch(err){
-    box.innerText = 'হয় নাই। চাবিটা ঠিক আছে কিনা দেখো, আবার ছবি তোলো।';
-  }
+    try{
+      let res = await fetch('https://text.pollinations.ai/openai', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+          model:'openai',
+          messages:[{role:'user', content:[
+            {type:'text', text:'তুমি Price Pro। ছবির জিনিসটা চিনো। ব্যবহারকারীর timezone '+tz+'। ওই দেশের মুদ্রায় আসল বাজার দাম বাংলায় বলো। এইভাবে সাজাও:\nজিনিসের নাম:\nআসল দাম:\nকত পর্যন্ত দেওয়া ঠিক হবে:\nবেশি চাইলে কী বলবা:\nঅন্য ৩ দেশে দাম:'},
+            {type:'image_url', image_url:{url:dataUrl}}
+          ]}]
+        })
+      });
+      let data = await res.json();
+      box.innerText = data.choices[0].message.content;
+    }catch(err){
+      box.innerText = 'নেট ধীর, আবার ছবিটা তোলো।';
+    }
+  };
+  reader.readAsDataURL(file);
 };
 </script>
 </body>
