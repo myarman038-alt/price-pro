@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Price Pro</title>
+<script src="https://js.puter.com/v2/"></script>
 <style>
 body{font-family:sans-serif;background:#0f172a;color:white;text-align:center;margin:0;padding:20px}
 h1{font-size:42px;margin:10px 0 0}
@@ -31,31 +32,25 @@ document.getElementById('photo').onchange=function(e){
  let image=new Image();
  image.onload=async function(){
   let canvas=document.createElement('canvas');
-  let scale=Math.min(1,700/image.width);
+  let scale=Math.min(1,800/image.width);
   canvas.width=image.width*scale;
   canvas.height=image.height*scale;
   canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-  let dataUrl=canvas.toDataURL('image/jpeg',0.65);
+  let dataUrl=canvas.toDataURL('image/jpeg',0.7);
   let img=document.getElementById('preview');
   img.src=dataUrl; img.style.display='block';
   let box=document.getElementById('result');
   box.style.display='block';
   box.innerText='🔍 AI দেখতেছে... অপেক্ষা করো';
-  for(let i=0;i<3;i++){
-   try{
-    let res=await fetch('https://text.pollinations.ai/openai',{
-     method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({model:'openai',messages:[{role:'user',content:[
-      {type:'text',text:'তুমি Price Pro। ছবির জিনিসটা চিনো। timezone '+tz+'। ওই দেশের মুদ্রায় আসল বাজার দাম বাংলায় বলো। সাজাও:\nজিনিসের নাম:\nআসল দাম:\nকত পর্যন্ত দেওয়া ঠিক হবে:\nবেশি চাইলে কী বলবা:\nঅন্য ৩ দেশে দাম:'},
-      {type:'image_url',image_url:{url:dataUrl}}
-     ]}]})
-    });
-    let data=await res.json();
-    box.innerText=data.choices[0].message.content;
-    return;
-   }catch(err){ box.innerText='আবার চেষ্টা করতেছি... '+(i+1); }
+  try{
+   let res=await puter.ai.chat(
+    'তুমি Price Pro। ছবির জিনিসটা চিনো। timezone '+tz+'। ওই দেশের মুদ্রায় আসল বাজার দাম বাংলায় বলো। সাজাও:\nজিনিসের নাম:\nআসল দাম:\nকত পর্যন্ত দেওয়া ঠিক হবে:\nবেশি চাইলে কী বলবা:\nঅন্য ৩ দেশে দাম:',
+    dataUrl
+   );
+   box.innerText=res.message.content;
+  }catch(err){
+   box.innerText='হয় নাই। লগইন বাক্স আসলে Continue দিয়া আবার ছবি তোলো।';
   }
-  box.innerText='হয় নাই, আবার ছবি তোলো।';
  };
  image.src=url;
 };
